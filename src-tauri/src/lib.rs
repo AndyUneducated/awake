@@ -49,6 +49,7 @@ fn request_accessibility() {
 /// Pushes side effects of a settings change outside the engine.
 pub(crate) fn apply_settings(app: &AppHandle, settings: &Settings) {
     sync_autostart(app, settings.launch_at_login);
+    tray::sync_settings(app, settings);
     let _ = app.emit("settings", settings);
 }
 

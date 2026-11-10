@@ -1,9 +1,10 @@
 use crate::engine::{Engine, Status, TeamsState};
+use crate::settings::{Settings, TeamsMode};
 use std::sync::{Arc, Mutex};
 use tauri::{
     AppHandle, Manager, Wry,
     image::Image,
-    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu},
     tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
 };
 
@@ -103,7 +104,32 @@ struct TrayState {
     icon: TrayIcon,
     awake_item: CheckMenuItem<Wry>,
     status_item: MenuItem<Wry>,
+    /// Teams submenu entries in `TEAMS_CHOICES` order.
+    teams_items: Vec<CheckMenuItem<Wry>>,
     last_key: Mutex<Option<IconKey>>,
+}
+
+/// Teams submenu entries: menu id, label, and the (enabled, mode) they select.
+const TEAMS_CHOICES: [(&str, &str, Option<TeamsMode>); 3] = [
+    ("teams_off", "Off", None),
+    ("teams_schedule", "Scheduled", Some(TeamsMode::Schedule)),
+    ("teams_always", "Always", Some(TeamsMode::Always)),
+];
+
+fn teams_choice(settings: &Settings) -> Option<TeamsMode> {
+    settings.teams.enabled.then_some(settings.teams.mode)
+}
+
+/// Re-checks menu items from saved settings. Called after every settings
+/// change (tray or settings window), and after clicks because the menu
+/// toggles a check item on its own.
+pub fn sync_settings(app: &AppHandle, settings: &Settings) {
+    let Some(tray) = app.try_state::<TrayState>() else { return };
+    let _ = tray.awake_item.set_checked(settings.keep_awake);
+    let current = teams_choice(settings);
+    for (item, (_, _, choice)) in tray.teams_items.iter().zip(TEAMS_CHOICES) {
+        let _ = item.set_checked(choice == current);
+    }
 }
 
 pub fn show_settings(app: &AppHandle) {
@@ -118,6 +144,16 @@ pub fn create(app: &AppHandle, engine: Arc<Engine>) -> tauri::Result<()> {
     let status = engine.status();
     let status_item = MenuItem::with_id(app, "status", menu_line(&status), false, None::<&str>)?;
     let awake_item = CheckMenuItem::with_id(app, "keep_awake", "Keep Awake", true, status.keep_awake, None::<&str>)?;
+    let settings = engine.settings();
+    let teams_items = TEAMS_CHOICES
+        .iter()
+        .map(|(id, label, choice)| {
+            CheckMenuItem::with_id(app, *id, *label, true, *choice == teams_choice(&settings), None::<&str>)
+        })
+        .collect::<tauri::Result<Vec<_>>>()?;
+    let teams_refs: Vec<&dyn tauri::menu::IsMenuItem<Wry>> =
+        teams_items.iter().map(|item| item as &dyn tauri::menu::IsMenuItem<Wry>).collect();
+    let teams_menu = Submenu::with_items(app, "Keep Teams Online", true, &teams_refs)?;
     let settings_item = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "Quit Awake", true, None::<&str>)?;
     let menu = Menu::with_items(
@@ -126,6 +162,7 @@ pub fn create(app: &AppHandle, engine: Arc<Engine>) -> tauri::Result<()> {
             &status_item,
             &PredefinedMenuItem::separator(app)?,
             &awake_item,
+            &teams_menu,
             &settings_item,
             &PredefinedMenuItem::separator(app)?,
             &quit_item,
@@ -146,6 +183,16 @@ pub fn create(app: &AppHandle, engine: Arc<Engine>) -> tauri::Result<()> {
                 let on = !menu_engine.settings().keep_awake;
                 crate::apply_settings(app, &menu_engine.set_keep_awake(on));
             }
+            id if id.starts_with("teams_") => {
+                let mut settings = menu_engine.settings();
+                if let Some((_, _, choice)) = TEAMS_CHOICES.iter().find(|(choice_id, _, _)| *choice_id == id) {
+                    settings.teams.enabled = choice.is_some();
+                    if let Some(mode) = choice {
+                        settings.teams.mode = *mode;
+                    }
+                }
+                crate::apply_settings(app, &menu_engine.update_settings(settings));
+            }
             "settings" => show_settings(app),
             "quit" => app.exit(0),
             _ => {}
@@ -159,7 +206,7 @@ pub fn create(app: &AppHandle, engine: Arc<Engine>) -> tauri::Result<()> {
         })
         .build(app)?;
 
-    app.manage(TrayState { icon, awake_item, status_item, last_key: Mutex::new(Some(key)) });
+    app.manage(TrayState { icon, awake_item, status_item, teams_items, last_key: Mutex::new(Some(key)) });
     Ok(())
 }
 
