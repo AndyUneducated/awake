@@ -1,0 +1,172 @@
+use crate::engine::{Engine, Status, TeamsState};
+use std::sync::{Arc, Mutex};
+use tauri::{
+    AppHandle, Manager, Wry,
+    image::Image,
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
+    tray::{MouseButton, MouseButtonState, TrayIcon, TrayIconBuilder, TrayIconEvent},
+};
+
+const TRAY_ID: &str = "awake";
+
+#[cfg(target_os = "macos")]
+macro_rules! tray_png {
+    ($name:literal) => {
+        include_bytes!(concat!("../icons/tray/", $name, "-mac.png")).as_slice()
+    };
+}
+#[cfg(not(target_os = "macos"))]
+macro_rules! tray_png {
+    ($name:literal) => {
+        include_bytes!(concat!("../icons/tray/", $name, "-win.png")).as_slice()
+    };
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct IconKey {
+    on: bool,
+    dot: Option<TeamsState>,
+    dark: bool,
+}
+
+impl IconKey {
+    fn of(status: &Status) -> Self {
+        let dot = match status.teams {
+            TeamsState::Off => None,
+            other => Some(other),
+        };
+        Self { on: status.keep_awake, dot, dark: status.dark_tray }
+    }
+
+    /// macOS draws dot-less icons as templates so the menu bar tints them.
+    fn is_template(self) -> bool {
+        cfg!(target_os = "macos") && self.dot.is_none()
+    }
+
+    fn image(self) -> Image<'static> {
+        let black = self.is_template() || !self.dark;
+        let bytes = match (self.on, black, self.dot) {
+            (false, true, None) => tray_png!("off-black-none"),
+            (false, true, Some(TeamsState::Online)) => tray_png!("off-black-green"),
+            (false, true, Some(_)) => tray_png!("off-black-yellow"),
+            (false, false, None) => tray_png!("off-white-none"),
+            (false, false, Some(TeamsState::Online)) => tray_png!("off-white-green"),
+            (false, false, Some(_)) => tray_png!("off-white-yellow"),
+            (true, true, None) => tray_png!("on-black-none"),
+            (true, true, Some(TeamsState::Online)) => tray_png!("on-black-green"),
+            (true, true, Some(_)) => tray_png!("on-black-yellow"),
+            (true, false, None) => tray_png!("on-white-none"),
+            (true, false, Some(TeamsState::Online)) => tray_png!("on-white-green"),
+            (true, false, Some(_)) => tray_png!("on-white-yellow"),
+        };
+        Image::from_bytes(bytes).expect("bundled tray icon")
+    }
+}
+fn teams_line(status: &Status) -> Option<String> {
+    Some(match status.teams {
+        TeamsState::Off => return None,
+        TeamsState::Online => match &status.window_ends_at {
+            Some(end) => format!("Teams online until {end}"),
+            None => "Teams online".to_string(),
+        },
+        TeamsState::Paused => "Teams: paused while you're active".to_string(),
+        TeamsState::Waiting => match &status.next_start {
+            Some(next) => format!("Teams: next block {next}"),
+            None => "Teams: nothing scheduled".to_string(),
+        },
+    })
+}
+
+fn awake_line(status: &Status) -> &'static str {
+    if status.keep_awake { "Keep Awake is on" } else { "Keep Awake is off" }
+}
+
+/// Single line for the disabled status row at the top of the menu.
+fn menu_line(status: &Status) -> String {
+    teams_line(status).unwrap_or_else(|| awake_line(status).to_string())
+}
+
+fn tooltip(status: &Status) -> String {
+    match teams_line(status) {
+        Some(teams) => format!("Awake\n{}\n{teams}", awake_line(status)),
+        None => format!("Awake\n{}", awake_line(status)),
+    }
+}
+
+struct TrayState {
+    icon: TrayIcon,
+    awake_item: CheckMenuItem<Wry>,
+    status_item: MenuItem<Wry>,
+    last_key: Mutex<Option<IconKey>>,
+}
+
+pub fn show_settings(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
+}
+
+pub fn create(app: &AppHandle, engine: Arc<Engine>) -> tauri::Result<()> {
+    let status = engine.status();
+    let status_item = MenuItem::with_id(app, "status", menu_line(&status), false, None::<&str>)?;
+    let awake_item = CheckMenuItem::with_id(app, "keep_awake", "Keep Awake", true, status.keep_awake, None::<&str>)?;
+    let settings_item = MenuItem::with_id(app, "settings", "Settings…", true, None::<&str>)?;
+    let quit_item = MenuItem::with_id(app, "quit", "Quit Awake", true, None::<&str>)?;
+    let menu = Menu::with_items(
+        app,
+        &[
+            &status_item,
+            &PredefinedMenuItem::separator(app)?,
+            &awake_item,
+            &settings_item,
+            &PredefinedMenuItem::separator(app)?,
+            &quit_item,
+        ],
+    )?;
+
+    let key = IconKey::of(&status);
+    let menu_engine = Arc::clone(&engine);
+    let click_engine = Arc::clone(&engine);
+    let icon = TrayIconBuilder::with_id(TRAY_ID)
+        .icon(key.image())
+        .icon_as_template(key.is_template())
+        .tooltip(tooltip(&status))
+        .menu(&menu)
+        .show_menu_on_left_click(false)
+        .on_menu_event(move |app, event| match event.id.as_ref() {
+            "keep_awake" => {
+                let on = !menu_engine.settings().keep_awake;
+                crate::apply_settings(app, &menu_engine.set_keep_awake(on));
+            }
+            "settings" => show_settings(app),
+            "quit" => app.exit(0),
+            _ => {}
+        })
+        .on_tray_icon_event(move |tray, event| {
+            if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = event {
+                let app = tray.app_handle();
+                let on = !click_engine.settings().keep_awake;
+                crate::apply_settings(app, &click_engine.set_keep_awake(on));
+            }
+        })
+        .build(app)?;
+
+    app.manage(TrayState { icon, awake_item, status_item, last_key: Mutex::new(Some(key)) });
+    Ok(())
+}
+
+pub fn refresh(app: &AppHandle, status: &Status) {
+    let Some(tray) = app.try_state::<TrayState>() else { return };
+    let _ = tray.awake_item.set_checked(status.keep_awake);
+    let _ = tray.status_item.set_text(menu_line(status));
+    let _ = tray.icon.set_tooltip(Some(tooltip(status)));
+    let key = IconKey::of(status);
+    let mut last = tray.last_key.lock().unwrap_or_else(|e| e.into_inner());
+    if *last != Some(key) {
+        let _ = tray.icon.set_icon(Some(key.image()));
+        let _ = tray.icon.set_icon_as_template(key.is_template());
+        *last = Some(key);
+    }
+}
