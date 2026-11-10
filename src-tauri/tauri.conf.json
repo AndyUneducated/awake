@@ -7,20 +7,17 @@
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "npm run build",
-    "frontendDist": "../build"
+    "frontendDist": "../dist"
   },
   "app": {
     "windows": [
       {
         "label": "main",
         "title": "Awake",
-        "width": 420,
-        "height": 640,
-        "minWidth": 420,
-        "maxWidth": 420,
-        "minHeight": 420,
-        "maxHeight": 4000,
-        "resizable": true,
+        "width": 360,
+        "height": 380,
+        "minWidth": 360,
+        "minHeight": 240,
         "maximizable": false,
         "visible": false,
         "center": true
@@ -32,20 +29,16 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis", "dmg", "app"],
+    "targets": ["nsis", "dmg"],
     "category": "Utility",
     "shortDescription": "Keep your computer awake and Teams online",
-    "icon": [
-      "icons/32x32.png",
-      "icons/128x128.png",
-      "icons/128x128@2x.png",
-      "icons/icon.icns",
-      "icons/icon.ico"
-    ],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"],
     "macOS": {
-      "minimumSystemVersion": "13.0"
+      "minimumSystemVersion": "26.0",
+      "signingIdentity": "-"
     },
     "windows": {
+      "webviewInstallMode": { "type": "skip" },
       "nsis": {
         "installMode": "currentUser"
       }

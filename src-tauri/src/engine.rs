@@ -1,13 +1,13 @@
 use crate::{
-    activity::{Activity, ActivityReport, LogKind},
+    activity::{Activity, DayStats},
     platform::{self, PowerGuard},
     schedule::{self, ActiveWindow, Pace},
-    settings::{Settings, TeamsMode},
+    settings::Settings,
 };
 use chrono::Local;
-use rand::Rng;
 use serde::Serialize;
 use std::{
+    hash::{BuildHasher, RandomState},
     path::PathBuf,
     sync::{Arc, Condvar, Mutex, MutexGuard},
     thread,
@@ -91,7 +91,11 @@ impl Cadence {
         match self {
             Self::KeepAwake => KEEP_AWAKE_INTERVAL_SECS,
             Self::Steady(s) => s as f64,
-            Self::Random(lo, hi) => rand::rng().random_range(lo..=hi) as f64,
+            Self::Random(lo, hi) => {
+                // SipHash with fresh random keys is plenty for jittering an interval.
+                let span = u64::from(hi - lo) + 1;
+                (u64::from(lo) + RandomState::new().hash_one(()) % span) as f64
+            }
         }
     }
 }
@@ -99,8 +103,7 @@ impl Cadence {
 impl Engine {
     pub fn new(paths: Paths) -> Arc<Self> {
         let settings = Settings::load(&paths.settings);
-        let mut activity = Activity::load(&paths.activity);
-        activity.log(LogKind::App, "Awake started");
+        let activity = Activity::load(&paths.activity);
         let status = Status {
             keep_awake: settings.keep_awake,
             teams: TeamsState::Off,
@@ -134,8 +137,8 @@ impl Engine {
         self.lock().status.clone()
     }
 
-    pub fn report(&self) -> ActivityReport {
-        self.lock().activity.report()
+    pub fn today(&self) -> DayStats {
+        self.lock().activity.today()
     }
 
     pub fn set_keep_awake(&self, on: bool) -> Settings {
@@ -146,21 +149,8 @@ impl Engine {
 
     pub fn update_settings(&self, next: Settings) -> Settings {
         let next = next.sanitize();
-        let mut inner = self.lock();
-        let prev = inner.settings.clone();
-        if prev.keep_awake != next.keep_awake {
-            let msg = if next.keep_awake { "Keep Awake turned on" } else { "Keep Awake turned off" };
-            inner.activity.log(LogKind::Awake, msg);
-        }
-        if prev.teams.enabled != next.teams.enabled || (next.teams.enabled && prev.teams.mode != next.teams.mode) {
-            let msg = match (next.teams.enabled, next.teams.mode) {
-                (false, _) => "Keep Teams Online turned off",
-                (true, TeamsMode::Always) => "Keep Teams Online turned on (always)",
-                (true, TeamsMode::Schedule) => "Keep Teams Online turned on (scheduled)",
-            };
-            inner.activity.log(LogKind::Teams, msg);
-        }
         next.save(&self.paths.settings);
+        let mut inner = self.lock();
         inner.settings = next.clone();
         self.poke(&mut inner);
         next
@@ -168,7 +158,6 @@ impl Engine {
 
     pub fn shutdown(&self) {
         let mut inner = self.lock();
-        inner.activity.log(LogKind::App, "Awake quit");
         inner.activity.save_if_dirty(&self.paths.activity);
         inner.quit = true;
         self.signal.notify_all();
@@ -196,9 +185,6 @@ impl Engine {
         let mut last_real_input = -platform::idle_secs();
         let mut cadence: Option<Cadence> = None;
         let mut interval = f64::INFINITY;
-        let mut was_in_window = false;
-        let mut was_scheduled = false;
-        let mut was_present = true;
         let mut first = true;
 
         loop {
@@ -274,9 +260,8 @@ impl Engine {
 
             let changed = {
                 let mut inner = self.lock();
-                let log = &mut inner.activity;
                 if dt < MAX_COUNTED_TICK_SECS {
-                    let day = log.today();
+                    let day = inner.activity.today_mut();
                     if settings.keep_awake {
                         day.awake_secs += dt;
                     }
@@ -287,29 +272,14 @@ impl Engine {
                         day.nudges += 1;
                     }
                 }
-                let scheduled = settings.teams.enabled && settings.teams.mode == TeamsMode::Schedule;
-                if scheduled && was_scheduled && in_window != was_in_window {
-                    let msg = match &window {
-                        Some(w) => format!("Scheduled block started (until {})", w.ends_at.as_deref().unwrap_or("--")),
-                        None => "Scheduled block ended".to_string(),
-                    };
-                    log.log(LogKind::Schedule, msg);
-                }
-                if in_window && was_in_window && present != was_present {
-                    let msg = if present { "You're back" } else { "You're away: Awake took over" };
-                    log.log(LogKind::Presence, msg);
-                }
                 if t - last_save >= SAVE_EVERY_SECS {
                     last_save = t;
-                    log.save_if_dirty(&self.paths.activity);
+                    inner.activity.save_if_dirty(&self.paths.activity);
                 }
-                was_scheduled = scheduled;
                 let changed = inner.status != status;
                 inner.status = status.clone();
                 changed
             };
-            was_in_window = in_window;
-            was_present = present;
 
             if changed {
                 on_change(&status);

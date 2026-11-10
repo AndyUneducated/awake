@@ -5,7 +5,7 @@ mod schedule;
 mod settings;
 mod tray;
 
-use activity::ActivityReport;
+use activity::DayStats;
 use engine::{Engine, Paths, Status};
 use serde::Serialize;
 use settings::Settings;
@@ -37,8 +37,8 @@ fn update_settings(app: AppHandle, engine: EngineState, settings: Settings) -> S
 }
 
 #[tauri::command]
-fn get_activity(engine: EngineState) -> ActivityReport {
-    engine.report()
+fn get_today(engine: EngineState) -> DayStats {
+    engine.today()
 }
 
 #[tauri::command]
@@ -63,16 +63,12 @@ fn sync_autostart(app: &AppHandle, enabled: bool) {
     }
 }
 
-#[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| tray::show_settings(app)))
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
-        .invoke_handler(tauri::generate_handler![get_snapshot, update_settings, get_activity, request_accessibility])
+        .invoke_handler(tauri::generate_handler![get_snapshot, update_settings, get_today, request_accessibility])
         .setup(|app| {
-            #[cfg(target_os = "macos")]
-            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-
             let settings_path = app.path().app_config_dir()?.join("settings.json");
             let first_run = !settings_path.exists();
             let engine = Engine::new(Paths {

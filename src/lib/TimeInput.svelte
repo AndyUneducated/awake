@@ -49,7 +49,7 @@
 
 <style>
   input {
-    width: 62px;
+    width: 54px;
     padding: 4px 0;
     border: 1px solid var(--border);
     border-radius: 7px;

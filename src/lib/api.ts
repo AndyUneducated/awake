@@ -51,24 +51,10 @@ export interface Snapshot {
   platform: "macos" | "windows";
 }
 
-export interface DaySummary {
-  date: string;
+export interface DayStats {
   awakeSecs: number;
   onlineSecs: number;
   nudges: number;
-}
-
-export type LogKind = "app" | "awake" | "teams" | "schedule" | "presence";
-
-export interface LogEntry {
-  at: string;
-  kind: LogKind;
-  message: string;
-}
-
-export interface ActivityReport {
-  days: DaySummary[];
-  log: LogEntry[];
 }
 
 export const MIN_INTERVAL = 30;
@@ -76,7 +62,7 @@ export const MAX_INTERVAL = 290;
 
 export const getSnapshot = () => invoke<Snapshot>("get_snapshot");
 export const updateSettings = (settings: Settings) => invoke<Settings>("update_settings", { settings });
-export const getActivity = () => invoke<ActivityReport>("get_activity");
+export const getToday = () => invoke<DayStats>("get_today");
 export const requestAccessibility = () => invoke<void>("request_accessibility");
 
 export const onStatus = (fn: (s: Status) => void): Promise<UnlistenFn> =>

@@ -79,14 +79,14 @@
 
 <style>
   .group {
-    padding: 10px 16px 8px;
+    padding: 8px 12px 6px;
     border-top: 1px solid var(--border);
   }
   .head {
     display: flex;
     align-items: baseline;
     gap: 8px;
-    margin-bottom: 6px;
+    margin-bottom: 2px;
   }
   .name {
     font-weight: 600;
@@ -131,7 +131,7 @@
     font-size: 13px;
   }
   .foot {
-    padding: 10px 16px 14px;
+    padding: 8px 12px 10px;
     border-top: 1px solid var(--border);
     color: var(--muted);
     font-size: 12px;
