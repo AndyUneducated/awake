@@ -51,22 +51,12 @@
       updateSettings(next);
     }, 250);
   }
-
-  const awakeSub = $derived.by(() => {
-    if (status?.engaged) return "Brewing… covering for you while you're away";
-    if (settings?.keepAwake) return "Sleep, screen-off and auto-lock are blocked";
-    return `Click the ${platform === "macos" ? "menu bar" : "tray"} icon to toggle anytime`;
-  });
 </script>
 
 {#if settings && status}
   <main>
     <section class="card hero" class:on={settings.keepAwake || status.engaged}>
-      <Cup on={settings.keepAwake} brewing={status.engaged} teams={status.teams} size={46} />
-      <div class="grow">
-        <div class="hero-title">Keep Awake</div>
-        <div class="sub">{awakeSub}</div>
-      </div>
+      <Cup on={settings.keepAwake} brewing={status.engaged} teams={status.teams} size={36} />
       <Toggle
         size="lg"
         label="Keep Awake"
@@ -109,16 +99,12 @@
   .hero {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 16px;
+    justify-content: space-between;
+    padding: 8px 16px;
     transition: background 0.3s;
   }
   .hero.on {
     background: linear-gradient(135deg, color-mix(in srgb, var(--coffee) 10%, var(--card)), var(--card) 70%);
-  }
-  .hero-title {
-    font-size: 17px;
-    font-weight: 650;
   }
   nav {
     margin-top: 14px;
