@@ -2,7 +2,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export type TeamsMode = "always" | "schedule";
-export type TeamsState = "off" | "waiting" | "paused" | "online";
+export type TeamsState = "off" | "waiting" | "online";
 
 export interface Block {
   /** Minutes since midnight. */
@@ -37,6 +37,8 @@ export interface Settings {
 export interface Status {
   keepAwake: boolean;
   teams: TeamsState;
+  /** You're away and Awake is actively nudging. */
+  engaged: boolean;
   windowEndsAt: string | null;
   nextStart: string | null;
   darkTray: boolean;

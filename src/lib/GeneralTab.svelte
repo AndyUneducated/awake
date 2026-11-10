@@ -1,6 +1,7 @@
 <script lang="ts">
   import Toggle from "./Toggle.svelte";
   import Segmented from "./Segmented.svelte";
+  import SecondsInput from "./SecondsInput.svelte";
   import {
     MAX_INTERVAL,
     MIN_INTERVAL,
@@ -31,8 +32,6 @@
     switch (status.teams) {
       case "online":
         return status.windowEndsAt ? `Holding your status until ${status.windowEndsAt}` : "Holding your status";
-      case "paused":
-        return "Paused while you're using the computer";
       case "waiting":
         return status.nextStart ? `Outside schedule · next block ${status.nextStart}` : "No blocks scheduled";
       default:
@@ -127,45 +126,34 @@
 </button>
 {#if advanced}
   <div class="card">
-    <div class="row column">
-      <div class="between">
-        <span class="title">Steady interval</span>
-        <span class="value">{formatInterval(settings.teams.steadySecs)}</span>
+    <div class="row">
+      <div class="grow">
+        <div class="title">Steady interval</div>
+        <div class="sub">{formatInterval(settings.teams.steadySecs)}</div>
       </div>
-      <input
-        type="range"
-        min={MIN_INTERVAL}
-        max={MAX_INTERVAL}
-        step="10"
-        bind:value={settings.teams.steadySecs}
-        onchange={commit}
+      <SecondsInput
+        label="Steady interval in seconds"
+        value={settings.teams.steadySecs}
+        onchange={(v) => {
+          settings.teams.steadySecs = v;
+          commit();
+        }}
       />
     </div>
-    <div class="row column">
-      <div class="between">
-        <span class="title">Random interval</span>
-        <span class="value"
-          >{formatInterval(settings.teams.randomMinSecs)} – {formatInterval(settings.teams.randomMaxSecs)}</span
-        >
+    <div class="row">
+      <div class="grow">
+        <div class="title">Random interval</div>
+        <div class="sub">
+          {formatInterval(settings.teams.randomMinSecs)} – {formatInterval(settings.teams.randomMaxSecs)}
+        </div>
       </div>
-      <input
-        type="range"
-        min={MIN_INTERVAL}
-        max={MAX_INTERVAL}
-        step="10"
-        value={settings.teams.randomMinSecs}
-        oninput={(e) => setRandomMin(+e.currentTarget.value)}
-      />
-      <input
-        type="range"
-        min={MIN_INTERVAL}
-        max={MAX_INTERVAL}
-        step="10"
-        value={settings.teams.randomMaxSecs}
-        oninput={(e) => setRandomMax(+e.currentTarget.value)}
-      />
+      <SecondsInput label="Random interval minimum in seconds" value={settings.teams.randomMinSecs} onchange={setRandomMin} />
+      <span class="dash">–</span>
+      <SecondsInput label="Random interval maximum in seconds" value={settings.teams.randomMaxSecs} onchange={setRandomMax} />
     </div>
-    <div class="row sub">Teams marks you Away after 5 minutes idle, so intervals stay under that.</div>
+    <div class="row sub">
+      Between {MIN_INTERVAL} and {MAX_INTERVAL} seconds. Teams marks you Away after 5 minutes idle, so intervals stay under that.
+    </div>
   </div>
 {/if}
 
@@ -195,12 +183,10 @@
     background: var(--accent);
     box-shadow: 0 0 0 3px var(--accent-soft);
   }
-  .pill.paused,
   .pill.waiting {
     background: var(--amber-soft);
     color: var(--amber);
   }
-  .pill.paused .dot,
   .pill.waiting .dot {
     background: var(--amber);
   }
@@ -208,22 +194,9 @@
     background: var(--amber-soft);
     border-radius: 0 0 14px 14px;
   }
-  .column {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-  }
-  .between {
-    display: flex;
-    justify-content: space-between;
-  }
-  .value {
-    color: var(--muted);
-    font-variant-numeric: tabular-nums;
-  }
-  input[type="range"] {
-    width: 100%;
-    accent-color: var(--accent);
+  .dash {
+    margin: 0 -6px;
+    color: var(--faint);
   }
   .disclosure {
     display: flex;

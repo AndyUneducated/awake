@@ -31,9 +31,7 @@ pub enum TeamsState {
     Off,
     /// Outside every scheduled block.
     Waiting,
-    /// Inside a block, but you are using the computer yourself.
-    Paused,
-    /// Inside a block and you are away: Awake is holding Teams online.
+    /// Inside a block (or Always): Teams is kept online.
     Online,
 }
 
@@ -42,6 +40,8 @@ pub enum TeamsState {
 pub struct Status {
     pub keep_awake: bool,
     pub teams: TeamsState,
+    /// You're away and Awake is actively nudging on your behalf.
+    pub engaged: bool,
     pub window_ends_at: Option<String>,
     pub next_start: Option<String>,
     pub dark_tray: bool,
@@ -104,6 +104,7 @@ impl Engine {
         let status = Status {
             keep_awake: settings.keep_awake,
             teams: TeamsState::Off,
+            engaged: false,
             window_ends_at: None,
             next_start: None,
             dark_tray: platform::dark_tray(),
@@ -262,9 +263,9 @@ impl Engine {
                 teams: match (&window, settings.teams.enabled) {
                     (_, false) => TeamsState::Off,
                     (None, true) => TeamsState::Waiting,
-                    (Some(_), true) if present => TeamsState::Paused,
                     (Some(_), true) => TeamsState::Online,
                 },
+                engaged: active && !present,
                 window_ends_at: window.as_ref().and_then(|w| w.ends_at.clone()),
                 next_start: if in_window { None } else { schedule::next_start(&settings.teams, &now) },
                 dark_tray,
@@ -279,7 +280,7 @@ impl Engine {
                     if settings.keep_awake {
                         day.awake_secs += dt;
                     }
-                    if status.teams == TeamsState::Online {
+                    if in_window && !present {
                         day.online_secs += dt;
                     }
                     if nudged {
@@ -295,11 +296,7 @@ impl Engine {
                     log.log(LogKind::Schedule, msg);
                 }
                 if in_window && was_in_window && present != was_present {
-                    let msg = if present {
-                        "You're back: paused"
-                    } else {
-                        "You're away: keeping Teams online"
-                    };
+                    let msg = if present { "You're back" } else { "You're away: Awake took over" };
                     log.log(LogKind::Presence, msg);
                 }
                 if t - last_save >= SAVE_EVERY_SECS {

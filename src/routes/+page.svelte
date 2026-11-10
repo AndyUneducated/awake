@@ -53,17 +53,17 @@
     }, 250);
   }
 
-  const awakeSub = $derived(
-    settings?.keepAwake
-      ? "Sleep, screen-off and auto-lock are blocked"
-      : `Click the ${platform === "macos" ? "menu bar" : "tray"} icon to toggle anytime`,
-  );
+  const awakeSub = $derived.by(() => {
+    if (status?.engaged) return "Brewing… covering for you while you're away";
+    if (settings?.keepAwake) return "Sleep, screen-off and auto-lock are blocked";
+    return `Click the ${platform === "macos" ? "menu bar" : "tray"} icon to toggle anytime`;
+  });
 </script>
 
 {#if settings && status}
   <main>
-    <section class="card hero" class:on={settings.keepAwake}>
-      <Cup on={settings.keepAwake} teams={status.teams} size={44} />
+    <section class="card hero" class:on={settings.keepAwake || status.engaged}>
+      <Cup on={settings.keepAwake} brewing={status.engaged} teams={status.teams} size={46} />
       <div class="grow">
         <div class="hero-title">Keep Awake</div>
         <div class="sub">{awakeSub}</div>

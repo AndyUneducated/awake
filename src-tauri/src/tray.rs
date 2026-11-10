@@ -69,7 +69,6 @@ fn teams_line(status: &Status) -> Option<String> {
             Some(end) => format!("Teams online until {end}"),
             None => "Teams online".to_string(),
         },
-        TeamsState::Paused => "Teams: paused while you're active".to_string(),
         TeamsState::Waiting => match &status.next_start {
             Some(next) => format!("Teams: next block {next}"),
             None => "Teams: nothing scheduled".to_string(),

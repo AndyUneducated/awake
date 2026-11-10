@@ -12,7 +12,7 @@ A tiny menu bar / system tray app for macOS and Windows that keeps your computer
 - **Activity** — today's totals, a 7‑day chart and an event log (kept 7 days, stored locally).
 - Launch at login (on by default). Quitting the app stops everything, schedules included.
 
-Tray icon: empty cup = off, filled cup = Keep Awake on. A dot shows Teams: green = holding you online, amber = paused (you're active) or outside schedule.
+Tray icon: empty cup = off, filled cup = Keep Awake on. A dot shows Teams: green = kept online, amber = outside schedule. In the Settings window the cup starts brewing while you're away and Awake is doing the work.
 
 ## Install (unsigned builds)
 
