@@ -119,6 +119,26 @@ input {
   margin: 18px 4px 8px;
 }
 
+.disclosure {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.disclosure .chevron {
+  display: inline-block;
+  font-size: 15px;
+  transition: transform 0.15s;
+}
+
+.disclosure[aria-expanded="true"] .chevron {
+  transform: rotate(90deg);
+}
+
 .link {
   border: 0;
   background: none;

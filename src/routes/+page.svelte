@@ -5,7 +5,6 @@
   import Segmented from "$lib/Segmented.svelte";
   import Cup from "$lib/Cup.svelte";
   import GeneralTab from "$lib/GeneralTab.svelte";
-  import ScheduleTab from "$lib/ScheduleTab.svelte";
   import ActivityTab from "$lib/ActivityTab.svelte";
   import {
     getSnapshot,
@@ -17,7 +16,7 @@
     type Status,
   } from "$lib/api";
 
-  type Tab = "general" | "schedule" | "activity";
+  type Tab = "general" | "activity";
 
   let settings = $state<Settings | null>(null);
   let status = $state<Status | null>(null);
@@ -84,7 +83,6 @@
         value={tab}
         options={[
           { value: "general", label: "General" },
-          { value: "schedule", label: "Schedule" },
           { value: "activity", label: "Activity" },
         ] as { value: Tab; label: string }[]}
         onchange={(v) => (tab = v)}
@@ -93,9 +91,7 @@
 
     <div class="content">
       {#if tab === "general"}
-        <GeneralTab bind:settings {status} {platform} {commit} openSchedule={() => (tab = "schedule")} />
-      {:else if tab === "schedule"}
-        <ScheduleTab bind:settings {commit} />
+        <GeneralTab bind:settings {status} {platform} {commit} />
       {:else}
         <ActivityTab />
       {/if}

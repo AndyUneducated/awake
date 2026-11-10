@@ -3,6 +3,7 @@
   import { formatDuration, getActivity, type ActivityReport, type LogEntry } from "./api";
 
   let report = $state<ActivityReport | null>(null);
+  let showLog = $state(false);
 
   async function refresh() {
     report = await getActivity();
@@ -83,21 +84,25 @@
   </div>
 </div>
 
-<div class="section-label">Log</div>
-<div class="card log">
-  {#each groups as group (group.label)}
-    <div class="group">{group.label}</div>
-    {#each group.entries as entry, i (entry.at + i)}
-      <div class="entry">
-        <span class="kind {entry.kind}"></span>
-        <span class="time">{time(entry.at)}</span>
-        <span class="msg">{entry.message}</span>
-      </div>
+<button class="section-label disclosure" onclick={() => (showLog = !showLog)} aria-expanded={showLog}>
+  <span class="chevron">›</span> Log
+</button>
+{#if showLog}
+  <div class="card log">
+    {#each groups as group (group.label)}
+      <div class="group">{group.label}</div>
+      {#each group.entries as entry, i (entry.at + i)}
+        <div class="entry">
+          <span class="kind {entry.kind}"></span>
+          <span class="time">{time(entry.at)}</span>
+          <span class="msg">{entry.message}</span>
+        </div>
+      {/each}
+    {:else}
+      <div class="entry empty">No activity yet</div>
     {/each}
-  {:else}
-    <div class="entry empty">No activity yet</div>
-  {/each}
-</div>
+  </div>
+{/if}
 
 <style>
   .tiles {

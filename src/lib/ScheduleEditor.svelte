@@ -34,15 +34,13 @@
   }
 </script>
 
-{#if !settings.teams.enabled || settings.teams.mode !== "schedule"}
-  <div class="notice">
-    The schedule applies when <b>Keep Teams Online</b> is on and set to <b>Scheduled</b>.
-  </div>
-{/if}
-
 {#each GROUPS as group (group.key)}
-  <div class="section-label">{group.name} <span class="days">{group.days}</span></div>
-  <div class="card">
+  <div class="group">
+    <div class="head">
+      <span class="name">{group.name}</span>
+      <span class="days">{group.days}</span>
+      <button class="link small" onclick={() => addBlock(group.key)}>+ Add</button>
+    </div>
     {#each settings.teams.schedule[group.key] as block, i (i)}
       <div class="block">
         <TimeInput
@@ -73,31 +71,30 @@
     {:else}
       <div class="block off">Off all day</div>
     {/each}
-    <div class="block">
-      <button class="link small" onclick={() => addBlock(group.key)}>+ Add block</button>
-    </div>
   </div>
 {/each}
-
-<p class="foot">
+<div class="foot">
   <b>Steady</b> nudges at a fixed interval. <b>Random</b> varies each interval so the pattern looks natural.
-</p>
+</div>
 
 <style>
-  .notice {
-    margin-top: 14px;
-    padding: 10px 12px;
-    border-radius: 10px;
-    background: var(--amber-soft);
-    color: var(--text);
-    font-size: 12.5px;
+  .group {
+    padding: 10px 16px 8px;
+    border-top: 1px solid var(--border);
+  }
+  .head {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+  .name {
+    font-weight: 600;
   }
   .days {
-    margin-left: 6px;
+    flex: 1;
     color: var(--faint);
-    font-weight: 500;
-    letter-spacing: 0;
-    text-transform: none;
+    font-size: 12px;
   }
   .small {
     font-size: 12.5px;
@@ -106,10 +103,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    padding: 10px 14px;
-  }
-  .block + .block {
-    border-top: 1px solid var(--border);
+    padding: 4px 0;
   }
   .block :global(.segmented) {
     margin-left: auto;
@@ -134,9 +128,11 @@
   }
   .off {
     color: var(--faint);
+    font-size: 13px;
   }
   .foot {
-    margin: 12px 4px 0;
+    padding: 10px 16px 14px;
+    border-top: 1px solid var(--border);
     color: var(--muted);
     font-size: 12px;
   }
