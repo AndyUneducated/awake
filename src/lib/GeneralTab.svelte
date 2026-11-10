@@ -43,10 +43,7 @@
 <div class="section-label">Microsoft Teams</div>
 <div class="card">
   <div class="row">
-    <div class="grow">
-      <div class="title">Keep Teams Online</div>
-      <div class="sub">Keeps your status Available while you're away</div>
-    </div>
+    <div class="grow title">Keep Teams Online</div>
     <Toggle
       label="Keep Teams Online"
       checked={settings.teams.enabled}
