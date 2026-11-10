@@ -16,7 +16,11 @@
         "title": "Awake",
         "width": 420,
         "height": 640,
-        "resizable": false,
+        "minWidth": 420,
+        "maxWidth": 420,
+        "minHeight": 420,
+        "maxHeight": 4000,
+        "resizable": true,
         "maximizable": false,
         "visible": false,
         "center": true
