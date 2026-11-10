@@ -9,16 +9,9 @@ use tauri::{
 
 const TRAY_ID: &str = "awake";
 
-#[cfg(target_os = "macos")]
 macro_rules! tray_png {
     ($name:literal) => {
-        include_bytes!(concat!("../icons/tray/", $name, "-mac.png")).as_slice()
-    };
-}
-#[cfg(not(target_os = "macos"))]
-macro_rules! tray_png {
-    ($name:literal) => {
-        include_bytes!(concat!("../icons/tray/", $name, "-win.png")).as_slice()
+        include_bytes!(concat!("../icons/tray/", $name, ".png")).as_slice()
     };
 }
 
@@ -38,26 +31,40 @@ impl IconKey {
         Self { on: status.keep_awake, dot, dark: status.dark_tray }
     }
 
-    /// macOS draws dot-less icons as templates so the menu bar tints them.
+    /// macOS icons are all template images so the menu bar tints them to
+    /// match the wallpaper; Windows picks black or white from the taskbar theme.
     fn is_template(self) -> bool {
-        cfg!(target_os = "macos") && self.dot.is_none()
+        cfg!(target_os = "macos")
     }
 
+    #[cfg(target_os = "macos")]
     fn image(self) -> Image<'static> {
-        let black = self.is_template() || !self.dark;
-        let bytes = match (self.on, black, self.dot) {
-            (false, true, None) => tray_png!("off-black-none"),
-            (false, true, Some(TeamsState::Online)) => tray_png!("off-black-green"),
-            (false, true, Some(_)) => tray_png!("off-black-yellow"),
-            (false, false, None) => tray_png!("off-white-none"),
-            (false, false, Some(TeamsState::Online)) => tray_png!("off-white-green"),
-            (false, false, Some(_)) => tray_png!("off-white-yellow"),
-            (true, true, None) => tray_png!("on-black-none"),
-            (true, true, Some(TeamsState::Online)) => tray_png!("on-black-green"),
-            (true, true, Some(_)) => tray_png!("on-black-yellow"),
-            (true, false, None) => tray_png!("on-white-none"),
-            (true, false, Some(TeamsState::Online)) => tray_png!("on-white-green"),
-            (true, false, Some(_)) => tray_png!("on-white-yellow"),
+        let bytes = match (self.on, self.dot) {
+            (false, None) => tray_png!("off-none-mac"),
+            (false, Some(TeamsState::Online)) => tray_png!("off-online-mac"),
+            (false, Some(_)) => tray_png!("off-waiting-mac"),
+            (true, None) => tray_png!("on-none-mac"),
+            (true, Some(TeamsState::Online)) => tray_png!("on-online-mac"),
+            (true, Some(_)) => tray_png!("on-waiting-mac"),
+        };
+        Image::from_bytes(bytes).expect("bundled tray icon")
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    fn image(self) -> Image<'static> {
+        let bytes = match (self.on, self.dark, self.dot) {
+            (false, false, None) => tray_png!("off-black-none-win"),
+            (false, false, Some(TeamsState::Online)) => tray_png!("off-black-green-win"),
+            (false, false, Some(_)) => tray_png!("off-black-yellow-win"),
+            (false, true, None) => tray_png!("off-white-none-win"),
+            (false, true, Some(TeamsState::Online)) => tray_png!("off-white-green-win"),
+            (false, true, Some(_)) => tray_png!("off-white-yellow-win"),
+            (true, false, None) => tray_png!("on-black-none-win"),
+            (true, false, Some(TeamsState::Online)) => tray_png!("on-black-green-win"),
+            (true, false, Some(_)) => tray_png!("on-black-yellow-win"),
+            (true, true, None) => tray_png!("on-white-none-win"),
+            (true, true, Some(TeamsState::Online)) => tray_png!("on-white-green-win"),
+            (true, true, Some(_)) => tray_png!("on-white-yellow-win"),
         };
         Image::from_bytes(bytes).expect("bundled tray icon")
     }

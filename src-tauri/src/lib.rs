@@ -69,6 +69,10 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, None))
         .invoke_handler(tauri::generate_handler![get_snapshot, update_settings, get_today, request_accessibility])
         .setup(|app| {
+            // Menu bar app: no Dock icon or app switcher entry.
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+
             let settings_path = app.path().app_config_dir()?.join("settings.json");
             let first_run = !settings_path.exists();
             let engine = Engine::new(Paths {

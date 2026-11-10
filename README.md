@@ -25,12 +25,14 @@
 - **Out of your way**: no nudges while you're using the computer; the in-app cup starts brewing when Awake takes over.
 - Today's totals in a collapsible log. Launch at login (on by default). Quitting stops everything, schedules included.
 
-| Tray icon | Meaning |
-|---|---|
-| Empty cup | Keep Awake off |
-| Filled cup | Keep Awake on |
-| Green dot | Teams kept online |
-| Amber dot | Outside the Teams schedule |
+| Windows tray | macOS menu bar | Meaning |
+|---|---|---|
+| Empty cup | Cup outline | Keep Awake off |
+| Filled cup | Cup with steam | Keep Awake on |
+| Green dot | Solid dot | Teams kept online |
+| Amber dot | Hollow ring | Outside the Teams schedule |
+
+On macOS the icon is a template image, so the menu bar tints it white or black to match your wallpaper, and Awake stays out of the Dock.
 
 ## Install
 
