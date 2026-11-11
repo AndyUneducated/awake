@@ -9,6 +9,9 @@ use tauri::{
 };
 
 const TRAY_ID: &str = "awake";
+/// macOS icons are all template images so the menu bar tints them to match
+/// the wallpaper; Windows picks black or white from the taskbar theme.
+const TEMPLATE_ICONS: bool = cfg!(target_os = "macos");
 
 macro_rules! tray_png {
     ($name:literal) => {
@@ -30,12 +33,6 @@ impl IconKey {
             other => Some(other),
         };
         Self { on: status.keep_awake, dot, dark: status.dark_tray }
-    }
-
-    /// macOS icons are all template images so the menu bar tints them to
-    /// match the wallpaper; Windows picks black or white from the taskbar theme.
-    fn is_template(self) -> bool {
-        cfg!(target_os = "macos")
     }
 
     #[cfg(target_os = "macos")]
@@ -174,7 +171,7 @@ pub fn create(app: &AppHandle, engine: Arc<Engine>) -> tauri::Result<()> {
     let click_engine = Arc::clone(&engine);
     let icon = TrayIconBuilder::with_id(TRAY_ID)
         .icon(key.image())
-        .icon_as_template(key.is_template())
+        .icon_as_template(TEMPLATE_ICONS)
         .tooltip(tooltip(&status))
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -212,14 +209,13 @@ pub fn create(app: &AppHandle, engine: Arc<Engine>) -> tauri::Result<()> {
 
 pub fn refresh(app: &AppHandle, status: &Status) {
     let Some(tray) = app.try_state::<TrayState>() else { return };
-    let _ = tray.awake_item.set_checked(status.keep_awake);
     let _ = tray.status_item.set_text(menu_line(status));
     let _ = tray.icon.set_tooltip(Some(tooltip(status)));
     let key = IconKey::of(status);
     let mut last = tray.last_key.lock().unwrap_or_else(|e| e.into_inner());
     if *last != Some(key) {
         let _ = tray.icon.set_icon(Some(key.image()));
-        let _ = tray.icon.set_icon_as_template(key.is_template());
+        let _ = tray.icon.set_icon_as_template(TEMPLATE_ICONS);
         *last = Some(key);
     }
 }

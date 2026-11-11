@@ -77,6 +77,25 @@ input {
   color: inherit;
 }
 
+.num-input {
+  padding: 4px 0;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--inset);
+  color: var(--text);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  user-select: text;
+  cursor: text;
+}
+
+.num-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--card);
+}
+
 .card {
   background: var(--card);
   border: 1px solid var(--border);

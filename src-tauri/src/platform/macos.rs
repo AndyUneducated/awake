@@ -28,8 +28,6 @@ const HID_EVENT_TAP: u32 = 0;
 unsafe extern "C" {
     fn CFStringCreateWithCString(alloc: CFTypeRef, s: *const c_char, encoding: u32) -> CFStringRef;
     fn CFRelease(cf: CFTypeRef);
-    fn CFEqual(a: CFTypeRef, b: CFTypeRef) -> u8;
-    fn CFPreferencesCopyAppValue(key: CFStringRef, app: CFStringRef) -> CFTypeRef;
     fn CFDictionaryCreate(
         alloc: CFTypeRef,
         keys: *const CFTypeRef,
@@ -41,7 +39,6 @@ unsafe extern "C" {
     static kCFTypeDictionaryKeyCallBacks: Opaque;
     static kCFTypeDictionaryValueCallBacks: Opaque;
     static kCFBooleanTrue: CFTypeRef;
-    static kCFPreferencesAnyApplication: CFStringRef;
 }
 
 #[link(name = "IOKit", kind = "framework")]
@@ -124,18 +121,9 @@ pub fn nudge() {
     }
 }
 
+/// Tray icons are template images that the menu bar tints itself.
 pub fn dark_tray() -> bool {
-    let key = CfString::new("AppleInterfaceStyle");
-    let dark = CfString::new("Dark");
-    unsafe {
-        let value = CFPreferencesCopyAppValue(key.0, kCFPreferencesAnyApplication);
-        if value.is_null() {
-            return false;
-        }
-        let is_dark = CFEqual(value, dark.0) != 0;
-        CFRelease(value);
-        is_dark
-    }
+    false
 }
 
 pub fn accessibility_trusted() -> Option<bool> {

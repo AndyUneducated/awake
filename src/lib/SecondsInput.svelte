@@ -18,6 +18,7 @@
     maxlength="3"
     spellcheck="false"
     aria-label={label}
+    class="num-input"
     {value}
     onchange={commit}
     onfocus={(e) => e.currentTarget.select()}
@@ -36,20 +37,5 @@
   }
   input {
     width: 52px;
-    padding: 4px 0;
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    background: var(--inset);
-    color: var(--text);
-    font-size: 13.5px;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-    user-select: text;
-    cursor: text;
-  }
-  input:focus {
-    outline: none;
-    border-color: var(--accent);
-    background: var(--card);
   }
 </style>

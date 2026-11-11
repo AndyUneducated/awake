@@ -40,6 +40,7 @@
   maxlength="5"
   spellcheck="false"
   aria-label={label}
+  class="num-input"
   class:invalid
   value={toHHMM(minutes)}
   onchange={commit}
@@ -50,20 +51,6 @@
 <style>
   input {
     width: 54px;
-    padding: 4px 0;
-    border: 1px solid var(--border);
-    border-radius: 7px;
-    background: var(--inset);
-    font-size: 13.5px;
-    font-variant-numeric: tabular-nums;
-    text-align: center;
-    user-select: text;
-    cursor: text;
-  }
-  input:focus {
-    outline: none;
-    border-color: var(--accent);
-    background: var(--card);
   }
   input.invalid {
     border-color: var(--danger);

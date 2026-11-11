@@ -41,7 +41,6 @@ export interface Status {
   engaged: boolean;
   windowEndsAt: string | null;
   nextStart: string | null;
-  darkTray: boolean;
   accessibility: boolean | null;
 }
 

@@ -2,7 +2,12 @@
   import { onMount } from "svelte";
   import { formatDuration, getToday, type DayStats } from "./api";
 
-  let today = $state<DayStats | null>(null);
+  let today = $state<DayStats>({ awakeSecs: 0, onlineSecs: 0, nudges: 0 });
+  const rows = $derived([
+    ["Kept awake today", formatDuration(today.awakeSecs)],
+    ["Teams covered while away", formatDuration(today.onlineSecs)],
+    ["Nudges sent", String(today.nudges)],
+  ]);
 
   onMount(() => {
     const refresh = async () => (today = await getToday());
@@ -13,15 +18,9 @@
 </script>
 
 <div class="card">
-  <div class="row line">
-    <span class="grow">Kept awake today</span><span class="value">{formatDuration(today?.awakeSecs ?? 0)}</span>
-  </div>
-  <div class="row line">
-    <span class="grow">Teams covered while away</span><span class="value">{formatDuration(today?.onlineSecs ?? 0)}</span>
-  </div>
-  <div class="row line">
-    <span class="grow">Nudges sent</span><span class="value">{today?.nudges ?? 0}</span>
-  </div>
+  {#each rows as [label, value] (label)}
+    <div class="row line"><span class="grow">{label}</span><span class="value">{value}</span></div>
+  {/each}
 </div>
 
 <style>

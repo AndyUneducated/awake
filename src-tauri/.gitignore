@@ -6,6 +6,10 @@
 # will have schema files for capabilities auto-completion
 /gen/schemas
 
-# Mobile icons emitted by `tauri icon`; desktop-only app
+# Icons emitted by `tauri icon` that NSIS/DMG bundles never use
 /icons/android
 /icons/ios
+/icons/Square*Logo.png
+/icons/StoreLogo.png
+/icons/64x64.png
+/icons/icon.png

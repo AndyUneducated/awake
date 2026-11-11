@@ -10,7 +10,6 @@
     onSettings,
     onStatus,
     updateSettings,
-    type Block,
     type Settings,
     type Status,
   } from "./lib/api";
@@ -30,23 +29,22 @@
     });
     const unlisten = [
       onStatus((s) => (status = s)),
-      // Only Keep Awake can change outside this window (tray click).
+      // The tray menu can change Keep Awake and the Teams mode.
       onSettings((s) => {
-        if (settings) settings.keepAwake = s.keepAwake;
+        if (!settings) return;
+        settings.keepAwake = s.keepAwake;
+        settings.teams.enabled = s.teams.enabled;
+        settings.teams.mode = s.teams.mode;
       }),
     ];
     return () => unlisten.forEach((p) => p.then((off) => off()));
   });
 
-  /** Debounced save; blocks still being edited into a valid range are held back. */
+  /** Debounced save. The backend drops blocks that are still invalid mid-edit. */
   function commit() {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
-      if (!settings) return;
-      const next = $state.snapshot(settings) as Settings;
-      const valid = (blocks: Block[]) => blocks.filter((b) => b.start < b.end);
-      next.teams.schedule = { weekdays: valid(next.teams.schedule.weekdays), weekend: valid(next.teams.schedule.weekend) };
-      updateSettings(next);
+      if (settings) updateSettings($state.snapshot(settings) as Settings);
     }, 250);
   }
 </script>
