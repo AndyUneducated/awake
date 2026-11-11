@@ -39,15 +39,15 @@
   </div>
 
   {#if settings.teams.enabled && platform === "macos" && status.accessibility === false}
-    <div class="row hint">
-      <div class="grow sub">Allow Awake in Accessibility so Teams sees activity reliably.</div>
+    <div class="notice hint">
+      <div class="grow">Allow Awake in Accessibility so Teams sees activity reliably.</div>
       <button class="btn" onclick={requestAccessibility}>Allow…</button>
     </div>
   {/if}
 
   {#if choice === "schedule"}
     {#if status.teams === "waiting"}
-      <div class="waiting">
+      <div class="notice waiting">
         <span class="dot"></span>
         {status.nextStart ? `Outside schedule · next ${status.nextStart}` : "No blocks scheduled"}
       </div>
@@ -60,22 +60,33 @@
   .choice {
     flex: none;
   }
-  .hint {
-    background: var(--amber-soft);
+  .title {
+    white-space: nowrap;
   }
-  .waiting {
+  /* Inset pills under the header; stacked notices keep an 8px gap. */
+  .notice {
     display: flex;
     align-items: center;
     gap: 8px;
     margin: 0 12px 8px;
-    padding: 5px 10px;
+    padding: 6px 10px;
     border-radius: 8px;
     background: var(--amber-soft);
-    color: var(--amber);
     font-size: 12.5px;
+    line-height: 1.35;
+  }
+  .hint {
+    color: var(--muted);
+  }
+  .hint .btn {
+    flex: none;
+  }
+  .waiting {
+    color: var(--amber);
     font-weight: 500;
   }
   .dot {
+    flex: none;
     width: 7px;
     height: 7px;
     border-radius: 50%;
