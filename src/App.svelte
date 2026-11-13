@@ -1,8 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import Toggle from "./lib/Toggle.svelte";
-  import Cup from "./lib/Cup.svelte";
-  import TeamsCard from "./lib/TeamsCard.svelte";
+  import ActiveCard from "./lib/ActiveCard.svelte";
   import AdvancedCard from "./lib/AdvancedCard.svelte";
   import TodayCard from "./lib/TodayCard.svelte";
   import {
@@ -29,12 +27,11 @@
     });
     const unlisten = [
       onStatus((s) => (status = s)),
-      // The tray menu can change Keep Awake and the Teams mode.
+      // The tray can switch Stay Active on/off and change its mode.
       onSettings((s) => {
         if (!settings) return;
-        settings.keepAwake = s.keepAwake;
-        settings.teams.enabled = s.teams.enabled;
-        settings.teams.mode = s.teams.mode;
+        settings.enabled = s.enabled;
+        settings.mode = s.mode;
       }),
     ];
     return () => unlisten.forEach((p) => p.then((off) => off()));
@@ -51,21 +48,8 @@
 
 {#if settings && status}
   <main>
-    <section class="card hero" class:on={settings.keepAwake || status.engaged}>
-      <Cup on={settings.keepAwake} brewing={status.engaged} teams={status.teams} size={34} />
-      <Toggle
-        size="lg"
-        label="Keep Awake"
-        checked={settings.keepAwake}
-        onchange={(v) => {
-          settings!.keepAwake = v;
-          commit();
-        }}
-      />
-    </section>
-
     <div class="content">
-      <TeamsCard bind:settings {status} {platform} {commit} />
+      <ActiveCard bind:settings {status} {commit} />
 
       <button class="section-label disclosure" onclick={() => (showAdvanced = !showAdvanced)} aria-expanded={showAdvanced}>
         <span class="chevron">›</span> Advanced
@@ -91,16 +75,6 @@
     gap: 8px;
     height: 100vh;
     padding: 10px 10px 0;
-  }
-  .hero {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 6px 12px;
-    transition: background 0.3s;
-  }
-  .hero.on {
-    background: linear-gradient(135deg, color-mix(in srgb, var(--coffee) 10%, var(--card)), var(--card) 70%);
   }
   .content {
     flex: 1;

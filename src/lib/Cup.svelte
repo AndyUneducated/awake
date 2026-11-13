@@ -1,15 +1,11 @@
 <script lang="ts">
-  import type { TeamsState } from "./api";
+  import type { State } from "./api";
 
-  let {
-    on,
-    brewing = false,
-    teams,
-    size = 40,
-  }: { on: boolean; brewing?: boolean; teams: TeamsState; size?: number } = $props();
+  let { state, brewing = false, size = 40 }: { state: State; brewing?: boolean; size?: number } = $props();
 
   const BODY = "M5 12H21V18.5A6.5 6.5 0 0 1 14.5 25H11.5A6.5 6.5 0 0 1 5 18.5Z";
-  const dot = $derived(teams === "off" ? null : teams === "online" ? "var(--accent)" : "var(--amber)");
+  const on = $derived(state === "active");
+  const dot = $derived(state === "waiting");
   const filled = $derived(on || brewing);
 </script>
 
@@ -60,7 +56,7 @@
       />
     {/if}
   </g>
-  {#if dot}<circle cx="26" cy="26" r="4.8" fill={dot} />{/if}
+  {#if dot}<circle cx="26" cy="26" r="4.8" fill="var(--amber)" />{/if}
 </svg>
 
 <style>

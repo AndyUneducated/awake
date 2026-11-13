@@ -18,7 +18,6 @@ struct CGPoint {
 
 const UTF8: u32 = 0x0800_0100;
 const ASSERTION_LEVEL_ON: u32 = 255;
-const USER_ACTIVE_LOCAL: u32 = 0;
 const EVENT_SOURCE_HID_SYSTEM: i32 = 1;
 const ANY_INPUT_EVENT: u32 = !0;
 const EVENT_MOUSE_MOVED: u32 = 5;
@@ -49,7 +48,6 @@ unsafe extern "C" {
         name: CFStringRef,
         id: *mut IOPMAssertionID,
     ) -> i32;
-    fn IOPMAssertionDeclareUserActivity(name: CFStringRef, user_type: u32, id: *mut IOPMAssertionID) -> i32;
     fn IOPMAssertionRelease(id: IOPMAssertionID) -> i32;
 }
 
@@ -93,30 +91,20 @@ pub fn idle_secs() -> f64 {
     unsafe { CGEventSourceSecondsSinceLastEventType(EVENT_SOURCE_HID_SYSTEM, ANY_INPUT_EVENT) }
 }
 
-/// Declares user activity (resets the idle timer without any permission) and,
-/// when Accessibility is granted, also posts a zero-distance mouse move so apps
-/// that read the HID event stream see fresh input.
+/// Posts a zero-distance mouse move, which resets the HID idle time that lock
+/// policies and Teams read. Needs Accessibility; without it macOS drops the event.
 pub fn nudge() {
-    let name = CfString::new(ASSERTION_NAME);
-    let mut id: IOPMAssertionID = 0;
     unsafe {
-        if IOPMAssertionDeclareUserActivity(name.0, USER_ACTIVE_LOCAL, &mut id) == 0 {
-            IOPMAssertionRelease(id);
+        let probe = CGEventCreate(std::ptr::null());
+        if probe.is_null() {
+            return;
         }
-    }
-    if unsafe { AXIsProcessTrusted() } != 0 {
-        unsafe {
-            let probe = CGEventCreate(std::ptr::null());
-            if probe.is_null() {
-                return;
-            }
-            let at = CGEventGetLocation(probe);
-            CFRelease(probe);
-            let event = CGEventCreateMouseEvent(std::ptr::null(), EVENT_MOUSE_MOVED, at, 0);
-            if !event.is_null() {
-                CGEventPost(HID_EVENT_TAP, event);
-                CFRelease(event);
-            }
+        let at = CGEventGetLocation(probe);
+        CFRelease(probe);
+        let event = CGEventCreateMouseEvent(std::ptr::null(), EVENT_MOUSE_MOVED, at, 0);
+        if !event.is_null() {
+            CGEventPost(HID_EVENT_TAP, event);
+            CFRelease(event);
         }
     }
 }

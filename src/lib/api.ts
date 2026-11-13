@@ -1,15 +1,15 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
-export type TeamsMode = "always" | "schedule";
-export type TeamsState = "off" | "waiting" | "online";
+export type Mode = "scheduled" | "always";
+export type Pace = "steady" | "random";
+export type State = "off" | "waiting" | "active";
 
 export interface Block {
   /** Minutes since midnight. */
   start: number;
   /** Minutes since midnight, up to 1440. */
   end: number;
-  random: boolean;
 }
 
 export interface Schedule {
@@ -19,27 +19,22 @@ export interface Schedule {
 
 export type DayGroup = keyof Schedule;
 
-export interface TeamsSettings {
+export interface Settings {
   enabled: boolean;
-  mode: TeamsMode;
+  mode: Mode;
   schedule: Schedule;
+  pace: Pace;
   steadySecs: number;
   randomMinSecs: number;
   randomMaxSecs: number;
-}
-
-export interface Settings {
-  keepAwake: boolean;
   launchAtLogin: boolean;
-  teams: TeamsSettings;
 }
 
 export interface Status {
-  keepAwake: boolean;
-  teams: TeamsState;
+  state: State;
   /** You're away and Awake is actively nudging. */
   engaged: boolean;
-  windowEndsAt: string | null;
+  endsAt: string | null;
   nextStart: string | null;
   accessibility: boolean | null;
 }
@@ -51,8 +46,8 @@ export interface Snapshot {
 }
 
 export interface DayStats {
-  awakeSecs: number;
-  onlineSecs: number;
+  activeSecs: number;
+  coveredSecs: number;
   nudges: number;
 }
 

@@ -1,8 +1,8 @@
 use crate::{
     activity::{Activity, DayStats},
     platform::{self, PowerGuard},
-    schedule::{self, ActiveWindow, Pace},
-    settings::Settings,
+    schedule,
+    settings::{Pace, Settings},
 };
 use chrono::Local;
 use serde::Serialize;
@@ -15,8 +15,6 @@ use std::{
 };
 
 const TICK: Duration = Duration::from_secs(1);
-/// Same cadence as Caffeine for Windows.
-const KEEP_AWAKE_INTERVAL_SECS: f64 = 59.0;
 /// An idle reset this close to our own nudge is attributed to the nudge.
 const NUDGE_ECHO_SECS: f64 = 1.5;
 /// Gaps longer than this between ticks mean the machine slept.
@@ -26,23 +24,22 @@ const ENV_POLL_SECS: f64 = 5.0;
 
 #[derive(Serialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
-pub enum TeamsState {
-    /// Keep Teams Online is switched off.
+pub enum State {
+    /// Stay Active is switched off.
     Off,
     /// Outside every scheduled block.
     Waiting,
-    /// Inside a block (or Always): Teams is kept online.
-    Online,
+    /// Inside a block (or Always): holding off sleep and simulating input.
+    Active,
 }
 
 #[derive(Serialize, Clone, PartialEq, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct Status {
-    pub keep_awake: bool,
-    pub teams: TeamsState,
+    pub state: State,
     /// You're away and Awake is actively nudging on your behalf.
     pub engaged: bool,
-    pub window_ends_at: Option<String>,
+    pub ends_at: Option<String>,
     pub next_start: Option<String>,
     pub dark_tray: bool,
     /// `None` on platforms where no permission is needed.
@@ -70,26 +67,20 @@ pub struct Engine {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Cadence {
-    KeepAwake,
     Steady(u32),
     Random(u32, u32),
 }
 
 impl Cadence {
-    fn pick(settings: &Settings, window: Option<&ActiveWindow>) -> Option<Self> {
-        if settings.keep_awake {
-            return Some(Self::KeepAwake);
+    fn of(settings: &Settings) -> Self {
+        match settings.pace {
+            Pace::Steady => Self::Steady(settings.steady_secs),
+            Pace::Random => Self::Random(settings.random_min_secs, settings.random_max_secs),
         }
-        let t = &settings.teams;
-        window.map(|w| match w.pace {
-            Pace::Steady => Self::Steady(t.steady_secs),
-            Pace::Random => Self::Random(t.random_min_secs, t.random_max_secs),
-        })
     }
 
     fn draw(self) -> f64 {
         match self {
-            Self::KeepAwake => KEEP_AWAKE_INTERVAL_SECS,
             Self::Steady(s) => s as f64,
             Self::Random(lo, hi) => {
                 // SipHash with fresh random keys is plenty for jittering an interval.
@@ -105,10 +96,9 @@ impl Engine {
         let settings = Settings::load(&paths.settings);
         let activity = Activity::load(&paths.activity);
         let status = Status {
-            keep_awake: settings.keep_awake,
-            teams: TeamsState::Off,
+            state: State::Off,
             engaged: false,
-            window_ends_at: None,
+            ends_at: None,
             next_start: None,
             dark_tray: platform::dark_tray(),
             accessibility: platform::accessibility_trusted(),
@@ -141,9 +131,9 @@ impl Engine {
         self.lock().activity.today()
     }
 
-    pub fn set_keep_awake(&self, on: bool) -> Settings {
+    pub fn set_enabled(&self, on: bool) -> Settings {
         let mut settings = self.settings();
-        settings.keep_awake = on;
+        settings.enabled = on;
         self.update_settings(settings)
     }
 
@@ -221,11 +211,11 @@ impl Engine {
                 last_real_input = input_at;
             }
 
-            let window = schedule::active_window(&settings.teams, &now);
-            let active = settings.keep_awake || window.is_some();
+            let window = schedule::active_window(&settings, &now);
+            let active = window.is_some();
             power.set(active);
 
-            let next_cadence = Cadence::pick(&settings, window.as_ref());
+            let next_cadence = active.then(|| Cadence::of(&settings));
             if next_cadence != cadence {
                 cadence = next_cadence;
                 interval = cadence.map_or(f64::INFINITY, Cadence::draw);
@@ -241,19 +231,17 @@ impl Engine {
                 nudged = true;
                 interval = cadence.map_or(f64::INFINITY, Cadence::draw);
             }
-            let present = last_nudge.is_none_or(|n| last_real_input > n);
-            let in_window = window.is_some();
+            let engaged = active && last_nudge.is_some_and(|n| last_real_input <= n);
 
             let status = Status {
-                keep_awake: settings.keep_awake,
-                teams: match (&window, settings.teams.enabled) {
-                    (_, false) => TeamsState::Off,
-                    (None, true) => TeamsState::Waiting,
-                    (Some(_), true) => TeamsState::Online,
+                state: match (&window, settings.enabled) {
+                    (_, false) => State::Off,
+                    (None, true) => State::Waiting,
+                    (Some(_), true) => State::Active,
                 },
-                engaged: active && !present,
-                window_ends_at: window.as_ref().and_then(|w| w.ends_at.clone()),
-                next_start: if in_window { None } else { schedule::next_start(&settings.teams, &now) },
+                engaged,
+                next_start: if active { None } else { schedule::next_start(&settings, &now) },
+                ends_at: window.and_then(|w| w.ends_at),
                 dark_tray,
                 accessibility,
             };
@@ -262,11 +250,11 @@ impl Engine {
                 let mut inner = self.lock();
                 if dt < MAX_COUNTED_TICK_SECS {
                     let day = inner.activity.today_mut();
-                    if settings.keep_awake {
-                        day.awake_secs += dt;
+                    if active {
+                        day.active_secs += dt;
                     }
-                    if in_window && !present {
-                        day.online_secs += dt;
+                    if engaged {
+                        day.covered_secs += dt;
                     }
                     if nudged {
                         day.nudges += 1;

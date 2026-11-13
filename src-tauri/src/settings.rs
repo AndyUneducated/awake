@@ -1,30 +1,35 @@
 use serde::{Deserialize, Serialize};
 use std::{fs, path::PathBuf};
 
-/// Teams treats the user as away after 5 minutes without input, so every
-/// interval must stay below that.
+/// Teams shows Away after 5 minutes without input, and lock policies are
+/// rarely shorter, so every interval stays below that.
 pub const MAX_INTERVAL_SECS: u32 = 290;
 pub const MIN_INTERVAL_SECS: u32 = 30;
 pub const MINUTES_PER_DAY: u16 = 24 * 60;
 
 #[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
 #[serde(rename_all = "lowercase")]
-pub enum TeamsMode {
+pub enum Mode {
+    Scheduled,
     Always,
-    Schedule,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, PartialEq, Eq, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Pace {
+    Steady,
+    Random,
 }
 
 /// A daily time range in minutes since midnight, `start < end <= 1440`.
 #[derive(Serialize, Deserialize, Clone, PartialEq, Eq, Debug)]
-#[serde(rename_all = "camelCase")]
 pub struct Block {
     pub start: u16,
     pub end: u16,
-    pub random: bool,
 }
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
-#[serde(rename_all = "camelCase", default)]
+#[serde(default)]
 pub struct Schedule {
     /// Monday to Friday.
     pub weekdays: Vec<Block>,
@@ -34,7 +39,7 @@ pub struct Schedule {
 
 impl Default for Schedule {
     fn default() -> Self {
-        Self { weekdays: vec![Block { start: 9 * 60, end: 18 * 60, random: false }], weekend: vec![] }
+        Self { weekdays: vec![Block { start: 9 * 60, end: 18 * 60 }], weekend: vec![] }
     }
 }
 
@@ -47,50 +52,40 @@ impl Schedule {
 
 #[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
 #[serde(rename_all = "camelCase", default)]
-pub struct TeamsSettings {
+pub struct Settings {
+    /// Stay Active on/off; `mode` is kept while off so the tray click restores it.
     pub enabled: bool,
-    pub mode: TeamsMode,
+    pub mode: Mode,
     pub schedule: Schedule,
+    pub pace: Pace,
     pub steady_secs: u32,
     pub random_min_secs: u32,
     pub random_max_secs: u32,
-}
-
-impl Default for TeamsSettings {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            mode: TeamsMode::Schedule,
-            schedule: Schedule::default(),
-            steady_secs: 240,
-            random_min_secs: 60,
-            random_max_secs: 240,
-        }
-    }
-}
-
-#[derive(Serialize, Deserialize, Clone, PartialEq, Debug)]
-#[serde(rename_all = "camelCase", default)]
-pub struct Settings {
-    pub keep_awake: bool,
     pub launch_at_login: bool,
-    pub teams: TeamsSettings,
 }
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { keep_awake: false, launch_at_login: true, teams: TeamsSettings::default() }
+        Self {
+            enabled: false,
+            mode: Mode::Always,
+            schedule: Schedule::default(),
+            pace: Pace::Steady,
+            steady_secs: 60,
+            random_min_secs: 45,
+            random_max_secs: 120,
+            launch_at_login: true,
+        }
     }
 }
 
 impl Settings {
     pub fn sanitize(mut self) -> Self {
         let clamp = |v: u32| v.clamp(MIN_INTERVAL_SECS, MAX_INTERVAL_SECS);
-        let t = &mut self.teams;
-        t.steady_secs = clamp(t.steady_secs);
-        t.random_min_secs = clamp(t.random_min_secs);
-        t.random_max_secs = clamp(t.random_max_secs).max(t.random_min_secs);
-        for day in [&mut t.schedule.weekdays, &mut t.schedule.weekend] {
+        self.steady_secs = clamp(self.steady_secs);
+        self.random_min_secs = clamp(self.random_min_secs);
+        self.random_max_secs = clamp(self.random_max_secs).max(self.random_min_secs);
+        for day in [&mut self.schedule.weekdays, &mut self.schedule.weekend] {
             day.retain(|b| b.start < b.end && b.end <= MINUTES_PER_DAY);
             day.sort_by_key(|b| b.start);
         }

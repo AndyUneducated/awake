@@ -1,10 +1,5 @@
 <script lang="ts">
-  let {
-    checked,
-    onchange,
-    label,
-    size = "md",
-  }: { checked: boolean; onchange: (v: boolean) => void; label: string; size?: "md" | "lg" } = $props();
+  let { checked, onchange, label }: { checked: boolean; onchange: (v: boolean) => void; label: string } = $props();
 </script>
 
 <button
@@ -12,7 +7,7 @@
   role="switch"
   aria-checked={checked}
   aria-label={label}
-  class="toggle {size}"
+  class="toggle"
   class:on={checked}
   onclick={() => onchange(!checked)}
 >
@@ -33,10 +28,6 @@
     background: var(--track);
     cursor: pointer;
     transition: background 0.2s ease;
-  }
-  .toggle.lg {
-    --w: 52px;
-    --h: 30px;
   }
   .toggle.on {
     background: var(--accent);

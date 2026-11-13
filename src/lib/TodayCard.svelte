@@ -2,10 +2,10 @@
   import { onMount } from "svelte";
   import { formatDuration, getToday, type DayStats } from "./api";
 
-  let today = $state<DayStats>({ awakeSecs: 0, onlineSecs: 0, nudges: 0 });
+  let today = $state<DayStats>({ activeSecs: 0, coveredSecs: 0, nudges: 0 });
   const rows = $derived([
-    ["Kept awake today", formatDuration(today.awakeSecs)],
-    ["Teams covered while away", formatDuration(today.onlineSecs)],
+    ["Active today", formatDuration(today.activeSecs)],
+    ["Covered while away", formatDuration(today.coveredSecs)],
     ["Nudges sent", String(today.nudges)],
   ]);
 

@@ -10,14 +10,14 @@
   }: { settings: Settings; platform: "macos" | "windows"; commit: () => void } = $props();
 
   function setRandomMin(v: number) {
-    settings.teams.randomMinSecs = v;
-    settings.teams.randomMaxSecs = Math.max(settings.teams.randomMaxSecs, v);
+    settings.randomMinSecs = v;
+    settings.randomMaxSecs = Math.max(settings.randomMaxSecs, v);
     commit();
   }
 
   function setRandomMax(v: number) {
-    settings.teams.randomMaxSecs = v;
-    settings.teams.randomMinSecs = Math.min(settings.teams.randomMinSecs, v);
+    settings.randomMaxSecs = v;
+    settings.randomMinSecs = Math.min(settings.randomMinSecs, v);
     commit();
   }
 </script>
@@ -40,13 +40,13 @@
   <div class="row">
     <div class="grow">
       <div class="title">Steady interval</div>
-      <div class="sub">{formatInterval(settings.teams.steadySecs)}</div>
+      <div class="sub">{formatInterval(settings.steadySecs)}</div>
     </div>
     <SecondsInput
       label="Steady interval in seconds"
-      value={settings.teams.steadySecs}
+      value={settings.steadySecs}
       onchange={(v) => {
-        settings.teams.steadySecs = v;
+        settings.steadySecs = v;
         commit();
       }}
     />
@@ -54,11 +54,11 @@
   <div class="row">
     <div class="grow">
       <div class="title">Random interval</div>
-      <div class="sub">{formatInterval(settings.teams.randomMinSecs)} – {formatInterval(settings.teams.randomMaxSecs)}</div>
+      <div class="sub">{formatInterval(settings.randomMinSecs)} – {formatInterval(settings.randomMaxSecs)}</div>
     </div>
-    <SecondsInput label="Random interval minimum in seconds" value={settings.teams.randomMinSecs} onchange={setRandomMin} />
+    <SecondsInput label="Random interval minimum in seconds" value={settings.randomMinSecs} onchange={setRandomMin} />
     <span class="dash">–</span>
-    <SecondsInput label="Random interval maximum in seconds" value={settings.teams.randomMaxSecs} onchange={setRandomMax} />
+    <SecondsInput label="Random interval maximum in seconds" value={settings.randomMaxSecs} onchange={setRandomMax} />
   </div>
   <div class="row sub">{MIN_INTERVAL}–{MAX_INTERVAL} s. Teams shows Away after 5 min idle, so intervals stay below that.</div>
 </div>

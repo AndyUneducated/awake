@@ -7,10 +7,10 @@ const RETAIN_DAYS: i64 = 7;
 #[derive(Serialize, Deserialize, Clone, Default, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct DayStats {
-    /// Seconds with Keep Awake switched on.
-    pub awake_secs: f64,
-    /// Seconds Teams was held online while you were away.
-    pub online_secs: f64,
+    /// Seconds Stay Active was on.
+    pub active_secs: f64,
+    /// Seconds Awake covered for you while you were away.
+    pub covered_secs: f64,
     pub nudges: u32,
 }
 

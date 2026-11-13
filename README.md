@@ -2,7 +2,7 @@
 
 <h1 align="center">Awake</h1>
 
-<p align="center">A tiny menu bar / tray app that keeps your computer awake (like Caffeine) and keeps Microsoft Teams showing <b>Available</b> while you're away.</p>
+<p align="center">A tiny menu bar / tray app that keeps your computer awake and active while you're away: no sleep, no auto-lock, and Teams / Slack keep showing <b>Available</b>.</p>
 
 <p align="center">
   <a href="https://github.com/AndyUneducated/awake/actions/workflows/release.yml"><img src="https://github.com/AndyUneducated/awake/actions/workflows/release.yml/badge.svg" alt="Build"></a>
@@ -18,19 +18,18 @@
 
 ## Features
 
-- **Keep Awake**: click the menu bar / tray icon. Blocks sleep, screen-off and auto-lock.
-- **Keep Teams Online**: `Off` / `Scheduled` / `Always`, independent of Keep Awake.
+- **Stay Active**: `Off` / `Scheduled` / `Always`, from the settings window or the menu bar / tray menu. Click the icon to switch it on or off.
+  - While on, Awake prevents sleep and, once you've been idle for the interval, simulates input. That resets the system idle time, so lock-screen policies, Teams and Slack all see you as active.
+  - **Pace**: **Steady** (fixed interval, default 1 min) or **Random** (default 45 s – 2 min).
   - Schedules have separate **Weekdays** and **Weekend** blocks, several per day.
-  - Each block is **Steady** (fixed interval, default 4 min) or **Random** (1–4 min).
-- **Out of your way**: no nudges while you're using the computer; the in-app cup starts brewing when Awake takes over.
+- **Out of your way**: no input is simulated while you're using the computer; the in-app cup starts brewing when Awake takes over.
 - Today's totals in a collapsible log. Launch at login (on by default). Quitting stops everything, schedules included.
 
 | Windows tray | macOS menu bar | Meaning |
 |---|---|---|
-| Empty cup | Cup outline | Keep Awake off |
-| Filled cup | Cup with steam | Keep Awake on |
-| Green dot | Solid dot | Teams kept online |
-| Amber dot | Hollow ring | Outside the Teams schedule |
+| Empty cup | Cup outline | Off |
+| Empty cup, amber dot | Cup outline, hollow ring | Waiting for the next scheduled block |
+| Filled cup with steam | Cup with steam | Active |
 
 On macOS the icon is a template image, so the menu bar tints it white or black to match your wallpaper, and Awake stays out of the Dock.
 
@@ -38,7 +37,7 @@ On macOS the icon is a template image, so the menu bar tints it white or black t
 
 Download the latest build from **[Releases](https://github.com/AndyUneducated/awake/releases/latest)**.
 
-- **macOS**: open `Awake_*_aarch64.dmg` and drag Awake to Applications. The app isn't notarized, so on first launch run `xattr -cr /Applications/Awake.app` (or allow it in *System Settings → Privacy & Security → Open Anyway*). For the most reliable Teams status, click **Allow…** in Awake to grant Accessibility.
+- **macOS**: open `Awake_*_aarch64.dmg` and drag Awake to Applications. The app isn't notarized, so on first launch run `xattr -cr /Applications/Awake.app` (or allow it in *System Settings → Privacy & Security → Open Anyway*). Then click **Allow…** in Awake to grant Accessibility: macOS drops simulated input without it, so Awake can only prevent sleep. The build is ad-hoc signed, so after each update remove Awake from *Privacy & Security → Accessibility* and allow it again.
 - **Windows**: run `Awake_*_x64-setup.exe`. On the SmartScreen prompt choose *More info → Run anyway*.
 
 ## How it works
@@ -57,13 +56,13 @@ flowchart LR
   end
   subgraph OS["Platform layer"]
     WIN["Windows<br/>SendInput F15 · SetThreadExecutionState · GetLastInputInfo"]
-    MAC["macOS<br/>IOPMAssertion · DeclareUserActivity · CGEvent"]
+    MAC["macOS<br/>IOPMAssertion · CGEvent mouse move · CGEventSource"]
   end
   IDLE{{"System idle timer"}}
-  TEAMS[Teams presence & lock screen]
+  TEAMS[Lock policy · Teams · Slack]
 
   W <-- "commands / events" --> E
-  T -- "toggle Keep Awake" --> E
+  T -- "Off / Scheduled / Always" --> E
   E -- status --> T
   E <--> S
   E --> A
@@ -76,11 +75,11 @@ Every second the engine decides whether to act, and nudges only when the idle ti
 
 ```mermaid
 flowchart TD
-  tick([tick]) --> want{"Keep Awake on<br/>or inside a Teams block?"}
+  tick([tick]) --> want{"Always, or inside<br/>a scheduled block?"}
   want -- no --> release[Release power assertion] --> tick
-  want -- yes --> hold[Hold power assertion] --> idle{"Idle ≥ interval?<br/>59 s Keep Awake · 4 min steady · 1–4 min random"}
+  want -- yes --> hold[Hold power assertion] --> idle{"Idle ≥ interval?<br/>1 min steady · 45 s – 2 min random"}
   idle -- "no (you're active)" --> tick
-  idle -- yes --> nudge["Nudge: F15 / user-activity"] --> brew[Status: brewing] --> tick
+  idle -- yes --> nudge["Simulate input:<br/>F15 key (Windows) · zero-distance mouse move (macOS)"] --> brew[Status: brewing] --> tick
 ```
 
 ## Project layout
@@ -112,4 +111,4 @@ Push a tag like `v0.2.0` and GitHub Actions publishes a Release with the macOS a
 
 ## Limitations
 
-Nothing keeps Teams online while the lid is closed, the system is asleep, or the screen is already locked.
+Nothing keeps you active while the lid is closed, the system is asleep, or the screen is already locked. On macOS, simulated input needs Accessibility; without it Awake only prevents sleep.

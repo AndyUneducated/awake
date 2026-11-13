@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Segmented from "./Segmented.svelte";
   import TimeInput from "./TimeInput.svelte";
   import type { Block, DayGroup, Settings } from "./api";
 
@@ -9,22 +8,18 @@
     { key: "weekdays", name: "Weekdays", days: "Mon – Fri" },
     { key: "weekend", name: "Weekend", days: "Sat – Sun" },
   ];
-  const PACES = [
-    { value: "steady", label: "Steady" },
-    { value: "random", label: "Random" },
-  ] as const;
 
   function addBlock(group: DayGroup) {
-    const blocks = settings.teams.schedule[group];
+    const blocks = settings.schedule[group];
     const last = blocks.at(-1);
     const start = last ? Math.min(last.end + 30, 1380) : 9 * 60;
     const end = last ? Math.min(start + 120, 1440) : 18 * 60;
-    blocks.push({ start, end, random: false });
+    blocks.push({ start, end });
     commit();
   }
 
   function removeBlock(group: DayGroup, index: number) {
-    settings.teams.schedule[group].splice(index, 1);
+    settings.schedule[group].splice(index, 1);
     commit();
   }
 
@@ -41,7 +36,7 @@
       <span class="days">{group.days}</span>
       <button class="link small" onclick={() => addBlock(group.key)}>+ Add</button>
     </div>
-    {#each settings.teams.schedule[group.key] as block, i (i)}
+    {#each settings.schedule[group.key] as block, i (i)}
       <div class="block">
         <TimeInput
           minutes={block.start}
@@ -57,15 +52,6 @@
           invalid={block.start >= block.end}
           onchange={(m) => setTime(block, "end", m)}
         />
-        <Segmented
-          small
-          value={block.random ? "random" : "steady"}
-          options={[...PACES]}
-          onchange={(v) => {
-            block.random = v === "random";
-            commit();
-          }}
-        />
         <button class="remove" aria-label="Remove block" onclick={() => removeBlock(group.key, i)}>×</button>
       </div>
     {:else}
@@ -73,9 +59,6 @@
     {/each}
   </div>
 {/each}
-<div class="foot">
-  <b>Steady</b> nudges at a fixed interval. <b>Random</b> varies each interval so the pattern looks natural.
-</div>
 
 <style>
   .group {
@@ -105,13 +88,11 @@
     gap: 6px;
     padding: 4px 0;
   }
-  .block :global(.segmented) {
-    margin-left: auto;
-  }
   .dash {
     color: var(--faint);
   }
   .remove {
+    margin-left: auto;
     width: 24px;
     height: 24px;
     border: 0;
@@ -129,11 +110,5 @@
   .off {
     color: var(--faint);
     font-size: 13px;
-  }
-  .foot {
-    padding: 8px 12px 10px;
-    border-top: 1px solid var(--border);
-    color: var(--muted);
-    font-size: 12px;
   }
 </style>

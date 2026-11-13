@@ -1,15 +1,14 @@
 // Renders tray-state icons and the 1024px app icon source from inline SVG.
 // Usage: npm run icons   (then `npx tauri icon app-icon.png` for bundle icons)
 import { Resvg } from "@resvg/resvg-js";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const trayDir = join(root, "src-tauri", "icons", "tray");
-mkdirSync(trayDir, { recursive: true });
 
-const DOT = { green: "#22C55E", yellow: "#F59E0B" };
+const AMBER = "#F59E0B";
 
 // macOS scales tray images to the 18pt menu bar height, so the mac variant
 // crops tightly to the cup (steam included, so on/off stay the same size) and
@@ -34,49 +33,45 @@ function svg(viewBox, d, dot, content, badge) {
 </svg>`;
 }
 
-// Windows: filled cup when on, coloured Teams dot, separate black/white sets.
-function winCup({ on, fg, dot }) {
+// Windows: filled cup with steam when active, amber dot while waiting for
+// the schedule; separate black/white sets for light and dark taskbars.
+function winCup(state, fg) {
   const { viewBox, dot: d } = LAYOUT.win;
+  const on = state === "active";
   const content = `
     <path d="${BODY}" fill="${on ? fg : "none"}" stroke="${fg}" stroke-width="2.2" stroke-linejoin="round"/>
     <path d="${HANDLE}" fill="none" stroke="${fg}" stroke-width="2.2" stroke-linecap="round"/>
     ${on ? `<path d="${STEAM}" fill="none" stroke="${fg}" stroke-width="1.9" stroke-linecap="round"/>` : ""}`;
-  return svg(viewBox, d, dot, content, `<circle cx="${d.cx}" cy="${d.cy}" r="${d.r}" fill="${DOT[dot]}"/>`);
+  return svg(viewBox, d, state === "waiting", content, `<circle cx="${d.cx}" cy="${d.cy}" r="${d.r}" fill="${AMBER}"/>`);
 }
 
 // macOS: outline-only template image (black + alpha) that the menu bar tints
-// white or black to match the wallpaper. Steam = Keep Awake on; Teams is a
-// solid dot when online and a hollow ring while waiting for its schedule.
-function macCup({ on, dot }) {
+// white or black to match the wallpaper. Steam = active; a hollow ring while
+// waiting for the schedule.
+function macCup(state) {
   const { viewBox, dot: d } = LAYOUT.mac;
   const content = `
     <path d="${BODY}" fill="none" stroke="#000" stroke-width="2.2" stroke-linejoin="round"/>
     <path d="${HANDLE}" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"/>
-    ${on ? `<path d="${STEAM}" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round"/>` : ""}`;
-  const badge = dot === "online"
-    ? `<circle cx="${d.cx}" cy="${d.cy}" r="${d.r}" fill="#000"/>`
-    : `<circle cx="${d.cx}" cy="${d.cy}" r="${d.r - 0.7}" fill="none" stroke="#000" stroke-width="1.4"/>`;
-  return svg(viewBox, d, dot, content, badge);
+    ${state === "active" ? `<path d="${STEAM}" fill="none" stroke="#000" stroke-width="1.9" stroke-linecap="round"/>` : ""}`;
+  const ring = `<circle cx="${d.cx}" cy="${d.cy}" r="${d.r - 0.7}" fill="none" stroke="#000" stroke-width="1.4"/>`;
+  return svg(viewBox, d, state === "waiting", content, ring);
 }
 
 function render(svg, size) {
   return new Resvg(svg, { fitTo: { mode: "width", value: size } }).render().asPng();
 }
 
+rmSync(trayDir, { recursive: true, force: true });
+mkdirSync(trayDir, { recursive: true });
 let count = 0;
-for (const state of ["off", "on"]) {
-  const on = state === "on";
+for (const state of ["off", "waiting", "active"]) {
   for (const fg of ["black", "white"]) {
-    for (const dot of ["none", "green", "yellow"]) {
-      const s = winCup({ on, fg: fg === "black" ? "#000" : "#fff", dot: dot === "none" ? null : dot });
-      writeFileSync(join(trayDir, `${state}-${fg}-${dot}-win.png`), render(s, 32));
-      count++;
-    }
-  }
-  for (const dot of ["none", "online", "waiting"]) {
-    writeFileSync(join(trayDir, `${state}-${dot}-mac.png`), render(macCup({ on, dot: dot === "none" ? null : dot }), 64));
+    writeFileSync(join(trayDir, `${state}-${fg}-win.png`), render(winCup(state, fg === "black" ? "#000" : "#fff"), 32));
     count++;
   }
+  writeFileSync(join(trayDir, `${state}-mac.png`), render(macCup(state), 64));
+  count++;
 }
 
 const appIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024">
